@@ -163,9 +163,23 @@ elif [ -z "$SSH_AUTH_SOCK" ] && [ -L ~/.ssh/ssh_auth_sock ]; then
     rm ~/.ssh/ssh_auth_sock
 fi
 
+# Herdr 0.9.5 can leave its agent link dead after a restart, so every pane
+# gets "Permission denied (publickey)" (github.com/herdrdev/herdr/issues/6006).
+# A shell outside Herdr that has a live agent repoints the link. ssh-add
+# exits 2 only when it cannot reach an agent, so a working link is left alone.
+# Remove once Herdr fixes the issue.
+herdr_agent=~/.config/herdr/herdr.sock.agent
+if [ -z "$HERDR_ENV" ] && [ -S "$SSH_AUTH_SOCK" ] && [ -L "$herdr_agent" ] &&
+    [ "$SSH_AUTH_SOCK" != "$herdr_agent" ]; then
+    SSH_AUTH_SOCK=$herdr_agent ssh-add -l >/dev/null 2>&1
+    [ $? -eq 2 ] && ln -sfn "$SSH_AUTH_SOCK" "$herdr_agent"
+fi
+unset herdr_agent
+
 # Enable autosuggestions
 source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # Enable syntax highlighting (must be last)
 source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
+export PATH="$HOME/bin:$PATH"
